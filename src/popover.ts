@@ -33,6 +33,7 @@ import {
   snapToEdge,
   expandContract,
   dragMoveListener,
+  getSafeAreaInsetTop,
 } from "./utils/measure";
 import { isA } from "./utils/misc";
 import { app, defer } from "@ophidian/core";
@@ -504,8 +505,10 @@ export class HoverEditor extends nosuper(HoverPopover) {
 
   startBounce() {
     this.bounce = setTimeout(() => {
+      const safeAreaInsetTop = getSafeAreaInsetTop(this.document);
+      const top = Math.max(parseFloat(this.hoverEl.style.top) + this.yspeed, safeAreaInsetTop);
       this.hoverEl.style.left = parseFloat(this.hoverEl.style.left) + this.xspeed + "px";
-      this.hoverEl.style.top = parseFloat(this.hoverEl.style.top) + this.yspeed + "px";
+      this.hoverEl.style.top = top + "px";
       this.checkHitBox();
       this.startBounce();
     }, 20);
@@ -536,7 +539,11 @@ export class HoverEditor extends nosuper(HoverPopover) {
       this.pickColor();
     }
 
-    if (y <= 0 || y + height >= this.document.body.offsetHeight) {
+    const safeAreaInsetTop = getSafeAreaInsetTop(this.document);
+    if (
+      (y <= safeAreaInsetTop && this.yspeed < 0) ||
+      (y + height >= this.document.body.offsetHeight && this.yspeed > 0)
+    ) {
       this.yspeed *= -1;
       this.pickColor();
     }
@@ -688,7 +695,20 @@ export class HoverEditor extends nosuper(HoverPopover) {
   calculateBoundaries(x: number, y: number, interaction: Interaction<keyof ActionMap>) {
     const bodyEl = interaction.element.closest("body");
     const boundaryEl = bodyEl?.querySelector(".workspace") || bodyEl?.querySelector(".workspace-window");
-    return boundaryEl?.getBoundingClientRect();
+    const boundaryRect = boundaryEl?.getBoundingClientRect();
+    if (!boundaryRect) return boundaryRect;
+
+    const top = Math.max(boundaryRect.top, getSafeAreaInsetTop(this.document));
+    return {
+      top,
+      right: boundaryRect.right,
+      bottom: boundaryRect.bottom,
+      left: boundaryRect.left,
+      x: boundaryRect.left,
+      y: top,
+      width: boundaryRect.width,
+      height: boundaryRect.bottom - top,
+    };
   }
 
   calculateMaxSize(x: number, y: number, interaction: Interaction<keyof ActionMap>) {
@@ -721,6 +741,7 @@ export class HoverEditor extends nosuper(HoverPopover) {
     ) {
       const { top, right, bottom, left, x, y, width, height } = viewPortBounds.getBoundingClientRect();
       const boundingRect = { top, right, bottom, left, x, y, width, height };
+      const draggableTop = Math.max(top, getSafeAreaInsetTop(self.document));
       if (interaction.pointerType === "reflow") {
         // if we're reflowing, we want to keep the window fully inside the viewport
         self.dragElementRect.bottom = 1;
@@ -728,9 +749,10 @@ export class HoverEditor extends nosuper(HoverPopover) {
         self.dragElementRect.bottom = 0;
       }
       if (self.plugin.settings.snapToEdges) {
-        boundingRect.top = top - 30;
+        boundingRect.top = Math.max(top - 30, draggableTop);
         boundingRect.bottom = bottom - self.headerHeight;
       } else {
+        boundingRect.top = draggableTop;
         boundingRect.bottom = bottom - self.headerHeight;
       }
       return boundingRect;

@@ -8,9 +8,16 @@ const UNSNAP_THRESHOLD = 60;
 export function calculateOffsets(document: Document) {
   const appContainerEl = document.body.querySelector(".app-container, .workspace-split") as HTMLElement;
   const leftRibbonEl = document.body.querySelector(".mod-left.workspace-ribbon") as HTMLElement;
-  const titlebarHeight = appContainerEl.offsetTop;
+  const titlebarHeight = Math.max(appContainerEl.offsetTop, getSafeAreaInsetTop(document));
   const ribbonWidth = document.body.hasClass("hider-ribbon") ? 0 : leftRibbonEl ? leftRibbonEl.offsetWidth : 0;
   return { top: titlebarHeight, left: ribbonWidth };
+}
+
+export function getSafeAreaInsetTop(document: Document) {
+  const value = document.defaultView
+    ?.getComputedStyle(document.documentElement)
+    .getPropertyValue("--safe-area-inset-top");
+  return parseFloat(value || "") || 0;
 }
 
 export function getOrigDimensions(el: HTMLElement) {
